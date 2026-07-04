@@ -17,6 +17,7 @@ from src.data_generator import generate_demand, add_lag_features
 from src.demand_forecaster import DemandForecaster
 from src.inventory_optimizer import InventoryOptimizer, CostParams
 from src.supply_chain_simulator import SupplyChainSimulator
+from src.ai_analyst import InventoryAnalyst
 
 OUTPUT_DIR = "outputs"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -120,9 +121,21 @@ def main():
     print(f"\n  Total cost savings (optimized vs. naive): {savings_pct:.1f}%")
 
     # ------------------------------------------------------------------ #
-    # 6. Visualizations                                                    #
+    # 6. AI-generated analysis                                             #
     # ------------------------------------------------------------------ #
-    print_section("6. Generating Visualizations")
+    print_section("6. Running AI Inventory Analyst")
+    analyst = InventoryAnalyst()
+    report = analyst.analyze(policy_df, sim_results, metrics, cost_params)
+    report_path = f"{OUTPUT_DIR}/analyst_report.txt"
+    with open(report_path, "w") as f:
+        f.write(report.to_text())
+    print(report.to_text())
+    print(f"\n  Report saved to {report_path}")
+
+    # ------------------------------------------------------------------ #
+    # 7. Visualizations                                                    #
+    # ------------------------------------------------------------------ #
+    print_section("7. Generating Visualizations")
     _plot_demand_and_forecast(raw_df, forecast_df)
     _plot_policy_summary(policy_df)
     _plot_simulation_comparison(sim_results)

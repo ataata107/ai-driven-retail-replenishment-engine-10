@@ -1,0 +1,55 @@
+============================================================
+  AI-Generated Inventory Analysis Report
+============================================================
+
+EXECUTIVE SUMMARY
+----------------------------------------
+The optimized (s, S) replenishment policies deliver a 17.7% cost reduction versus the naive baseline across all 5 SKUs, while sustaining a portfolio mean fill rate of 99.94%. Demand variability (mean CV 0.27) is the primary driver of safety-stock sizing, with high-CV SKUs (SKU_C) requiring disproportionately large buffers. Forecast accuracy is strong (MAPE < 15%) for all SKUs, supporting tight safety-stock calibration.
+
+PER-SKU INSIGHTS
+----------------------------------------
+
+[SKU_A]
+SKU_A has moderate demand volatility (CV 0.30), driving a safety stock
+equal to 28% of the reorder point; at 226 replenishment orders per year
+the EOQ of 206 units balances ordering and holding costs. Forecast MAPE
+of 14.5% is within acceptable bounds.
+
+[SKU_B]
+SKU_B has moderate demand volatility (CV 0.26), driving a safety stock
+equal to 28% of the reorder point; at 154 replenishment orders per year
+the EOQ of 141 units balances ordering and holding costs. Forecast MAPE
+of 11.7% is within acceptable bounds.
+
+[SKU_C]
+SKU_C has moderate demand volatility (CV 0.38), driving a safety stock
+equal to 30% of the reorder point; at 293 replenishment orders per year
+the EOQ of 267 units balances ordering and holding costs. Forecast MAPE
+of 13.4% is within acceptable bounds.
+
+[SKU_D]
+SKU_D has low demand volatility (CV 0.12), driving a safety stock equal
+to 25% of the reorder point; at 118 replenishment orders per year the
+EOQ of 108 units balances ordering and holding costs. Forecast MAPE of
+9.7% is within acceptable bounds.
+
+[SKU_E]
+SKU_E has moderate demand volatility (CV 0.29), driving a safety stock
+equal to 28% of the reorder point; at 185 replenishment orders per year
+the EOQ of 169 units balances ordering and holding costs. Forecast MAPE
+of 12.3% is within acceptable bounds.
+
+RISK FLAGS
+----------------------------------------
+  • Elevated demand volatility for SKU_C (CV > 0.35): safety stock buffers may be insufficient during multi-sigma demand events.
+  • Simulated fill rate fell below 99.9% for SKU_C: consider raising the service-level target or increasing safety-stock multiplier.
+  • High order frequency (> 30 orders/year) for SKU_A, SKU_B, SKU_C, SKU_D, SKU_E could strain supplier relationships; evaluate supplier consolidation or larger batch sizes.
+
+RECOMMENDED ACTIONS
+----------------------------------------
+  1. Transition all SKUs from the naive 2-week cycle policy to the computed (s, S) parameters; estimated annual savings: $18,299.
+  2. Run a monthly policy recalibration for SKU_C using the most recent 90-day demand window to track demand-pattern shifts.
+  3. Prioritize forecast improvement for SKU_C (highest annual cost estimate at $55,582): a 10% MAPE reduction there yields the largest safety-stock savings.
+  4. Integrate real supplier lead-time variability data to replace the synthetic σ_L assumption; even small reductions in lead-time uncertainty compound into meaningful safety-stock reductions across the SKU portfolio.
+
+  [Analysis mode: rule_based]

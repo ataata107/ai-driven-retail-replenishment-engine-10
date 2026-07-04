@@ -12,6 +12,7 @@ from src.inventory_optimizer import (
     InventoryOptimizer, CostParams, compute_eoq, compute_safety_stock
 )
 from src.supply_chain_simulator import SupplyChainSimulator, simulate_sku
+from src.ai_analyst import InventoryAnalyst, AnalysisReport
 
 
 # ------------------------------------------------------------------ #
@@ -198,3 +199,72 @@ def test_simulate_sku_units_balance():
     demand_series = df[df["sku"] == sku].sort_values("date")["demand"].values[-60:]
     result = simulate_sku(demand_series, policies[sku], seed=0)
     assert result.total_units_sold + result.total_stockout_units == result.total_demand
+
+
+# ------------------------------------------------------------------ #
+# AI analyst tests                                                    #
+# ------------------------------------------------------------------ #
+
+@pytest.fixture(scope="module")
+def _analyst_inputs():
+    """Shared pipeline outputs for analyst tests (runs pipeline once)."""
+    df = generate_demand(periods=200, seed=0)
+    feat_df = add_lag_features(df, lags=[1, 7, 14, 28])
+    forecaster = DemandForecaster(n_estimators=10, random_state=0)
+    metrics = forecaster.fit(feat_df, test_fraction=0.2)
+    forecast_df = forecaster.predict(feat_df)
+    cost_params = CostParams()
+    optimizer = InventoryOptimizer(cost_params=cost_params, lead_time_days=5, service_level=0.95)
+    policies = optimizer.optimize(forecast_df)
+    policy_df = optimizer.policies_to_dataframe(policies)
+    simulator = SupplyChainSimulator(cost_params=cost_params)
+    sim_results = simulator.run(df, policies, sim_days=60, seed=0)
+    return policy_df, sim_results, metrics, cost_params
+
+
+def test_analyst_returns_report(_analyst_inputs):
+    policy_df, sim_results, metrics, cost_params = _analyst_inputs
+    analyst = InventoryAnalyst()
+    report = analyst.analyze(policy_df, sim_results, metrics, cost_params)
+    assert isinstance(report, AnalysisReport)
+
+
+def test_analyst_report_has_all_skus(_analyst_inputs):
+    policy_df, sim_results, metrics, cost_params = _analyst_inputs
+    analyst = InventoryAnalyst()
+    report = analyst.analyze(policy_df, sim_results, metrics, cost_params)
+    expected_skus = set(policy_df["sku"].tolist())
+    assert set(report.sku_insights.keys()) == expected_skus
+
+
+def test_analyst_executive_summary_nonempty(_analyst_inputs):
+    policy_df, sim_results, metrics, cost_params = _analyst_inputs
+    analyst = InventoryAnalyst()
+    report = analyst.analyze(policy_df, sim_results, metrics, cost_params)
+    assert len(report.executive_summary) > 50
+
+
+def test_analyst_action_items_nonempty(_analyst_inputs):
+    policy_df, sim_results, metrics, cost_params = _analyst_inputs
+    analyst = InventoryAnalyst()
+    report = analyst.analyze(policy_df, sim_results, metrics, cost_params)
+    assert len(report.action_items) >= 1
+
+
+def test_analyst_to_text_contains_sections(_analyst_inputs):
+    policy_df, sim_results, metrics, cost_params = _analyst_inputs
+    analyst = InventoryAnalyst()
+    report = analyst.analyze(policy_df, sim_results, metrics, cost_params)
+    text = report.to_text()
+    assert "EXECUTIVE SUMMARY" in text
+    assert "PER-SKU INSIGHTS" in text
+    assert "RECOMMENDED ACTIONS" in text
+
+
+def test_analyst_mode_is_rule_based_without_key(_analyst_inputs, monkeypatch):
+    """Analyst falls back to rule-based mode when no API key is present."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    policy_df, sim_results, metrics, cost_params = _analyst_inputs
+    analyst = InventoryAnalyst()
+    report = analyst.analyze(policy_df, sim_results, metrics, cost_params)
+    assert report.mode == "rule_based"

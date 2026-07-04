@@ -6,7 +6,7 @@ An end-to-end system that combines **ML demand forecasting**, **operations-resea
 
 ## Technical Overview
 
-The pipeline executes four stages:
+The pipeline executes five stages:
 
 ```
 Synthetic Demand Data
@@ -22,6 +22,9 @@ Random Forest Demand Forecaster  ──►  Point forecasts + prediction interva
         │
         ▼
 Discrete-Event Supply Chain Simulation  ──►  Fill rate · Cost · Service level
+        │
+        ▼
+LLM Inventory Analyst  ──►  Natural-language insights · Risk flags · Action items
 ```
 
 ### 1. Demand Generation
@@ -71,6 +74,25 @@ where z = service-level z-score, L = lead time, σ_d = demand std, σ_L = lead-t
 **Reorder Point:**  `s = d̄ × L + SS`  
 **Order-Up-To Level:**  `S = s + EOQ`
 
+### 5. AI-Powered Inventory Analyst
+
+The `InventoryAnalyst` class bridges classical OR outputs and generative AI to produce structured, human-readable reports:
+
+- **Executive summary** — portfolio-level cost savings, fill rate, and forecast quality verdict
+- **Per-SKU insights** — demand volatility classification, safety-stock sizing rationale, order frequency analysis, and MAPE context
+- **Risk flags** — automatically surfaces high-CV SKUs, fill-rate shortfalls, and over-ordering patterns
+- **Prioritized action items** — concrete next steps ranked by estimated impact
+
+The analyst uses **Claude** (via `ANTHROPIC_API_KEY`) when available; without credentials it falls back to a rule-based template engine that produces identically structured output — so the project runs anywhere.
+
+```python
+from src.ai_analyst import InventoryAnalyst
+
+analyst = InventoryAnalyst()  # set ANTHROPIC_API_KEY to enable LLM mode
+report  = analyst.analyze(policy_df, sim_results, forecast_metrics, cost_params)
+print(report.to_text())
+```
+
 ### 4. Supply Chain Simulation
 
 A day-by-day discrete-event simulation validates the derived policy against a **naive baseline** (fixed 2-week order cycle, double the mean lead-time demand as reorder trigger):
@@ -93,16 +115,18 @@ Typical result: the optimized (s, S) policy achieves **15–20% lower total cost
 │   ├── data_generator.py         # Synthetic demand with seasonality & promos
 │   ├── demand_forecaster.py      # Random Forest per-SKU forecaster
 │   ├── inventory_optimizer.py    # EOQ + safety stock + (s,S) policy
-│   └── supply_chain_simulator.py # Discrete-event inventory simulation
+│   ├── supply_chain_simulator.py # Discrete-event inventory simulation
+│   └── ai_analyst.py             # LLM-powered analyst (Claude / rule-based fallback)
 ├── tests/
-│   └── test_pipeline.py          # 17 unit & integration tests
+│   └── test_pipeline.py          # 23 unit & integration tests
 └── outputs/                      # Generated after running the pipeline
     ├── demand_raw.csv
     ├── demand_forecast.csv
     ├── demand_forecast.png
     ├── replenishment_policies.csv
     ├── policy_summary.png
-    └── simulation_comparison.png
+    ├── simulation_comparison.png
+    └── analyst_report.txt        # AI-generated analysis report
 ```
 
 ---
@@ -118,6 +142,13 @@ Run tests:
 
 ```bash
 pytest tests/ -v
+```
+
+Enable LLM-powered analysis (optional):
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+python pipeline.py
 ```
 
 ---
@@ -172,3 +203,4 @@ InventoryOptimizer(
 - **Tree ensemble variance** for prediction intervals avoids training a separate quantile model while providing calibrated uncertainty estimates.
 - **Analytical (s, S) solution** rather than simulation-based optimization keeps policy computation fast and interpretable; the simulation is reserved for validation.
 - **Lost-sales** rather than backlogging better matches retail reality where customers substitute or leave.
+- **Dual-mode AI analyst**: the same `InventoryAnalyst` interface routes to Claude when `ANTHROPIC_API_KEY` is set and to a deterministic rule-based engine otherwise, making LLM integration opt-in without breaking reproducibility.
